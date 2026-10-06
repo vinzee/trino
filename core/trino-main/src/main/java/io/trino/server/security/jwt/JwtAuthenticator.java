@@ -31,17 +31,22 @@ import java.security.Key;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
 
+import static com.google.common.collect.ImmutableSet.toImmutableSet;
 import static io.jsonwebtoken.Claims.AUDIENCE;
 import static io.trino.server.security.UserMapping.createUserMapping;
 import static io.trino.server.security.jwt.JwtUtil.newJwtParserBuilder;
 import static java.lang.String.format;
+import static java.util.function.Predicate.not;
 
 public class JwtAuthenticator
         extends AbstractBearerAuthenticator
 {
     private final JwtParser jwtParser;
     private final List<String> principalFields;
+    private final List<String> groupsFields;
     private final UserMapping userMapping;
     private final Optional<String> requiredAudience;
 
@@ -49,6 +54,7 @@ public class JwtAuthenticator
     public JwtAuthenticator(JwtAuthenticatorConfig config, @ForJwt Locator<Key> signingKeyLocator)
     {
         principalFields = ImmutableList.copyOf(config.getPrincipalFields());
+        groupsFields = config.getGroupsFields();
         requiredAudience = Optional.ofNullable(config.getRequiredAudience());
 
         JwtParserBuilder jwtParser = newJwtParserBuilder()
@@ -74,6 +80,7 @@ public class JwtAuthenticator
         }
         return Optional.of(Identity.forUser(userMapping.mapUser(principal.get()))
                 .withPrincipal(new BasicPrincipal(principal.get()))
+                .withGroups(extractGroups(claims))
                 .build());
     }
 
@@ -86,6 +93,25 @@ public class JwtAuthenticator
             }
         }
         return Optional.empty();
+    }
+
+    private Set<String> extractGroups(Claims claims)
+    {
+        return groupsFields.stream()
+                .flatMap(field -> groupNames(claims.get(field)))
+                .collect(toImmutableSet());
+    }
+
+    private static Stream<String> groupNames(Object claim)
+    {
+        return switch (claim) {
+            case String value when !value.isEmpty() -> Stream.of(value);
+            case Collection<?> values -> values.stream()
+                    .filter(String.class::isInstance)
+                    .map(String.class::cast)
+                    .filter(not(String::isEmpty));
+            case null, default -> Stream.empty();
+        };
     }
 
     private void validateAudience(Claims claims)

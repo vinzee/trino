@@ -31,6 +31,7 @@ public class JwtAuthenticatorConfig
     private String requiredIssuer;
     private String requiredAudience;
     private List<String> principalFields = ImmutableList.of("sub");
+    private List<String> groupsFields = ImmutableList.of();
     private Optional<String> userMappingPattern = Optional.empty();
     private Optional<File> userMappingFile = Optional.empty();
 
@@ -86,6 +87,19 @@ public class JwtAuthenticatorConfig
     public JwtAuthenticatorConfig setPrincipalFields(List<String> principalFields)
     {
         this.principalFields = ImmutableList.copyOf(principalFields);
+        return this;
+    }
+
+    public List<String> getGroupsFields()
+    {
+        return groupsFields;
+    }
+
+    @Config("http-server.authentication.jwt.groups-field")
+    @ConfigDescription("Comma-separated list of JWT claims whose values, a string or a list of strings, are added to the user's groups")
+    public JwtAuthenticatorConfig setGroupsFields(List<String> groupsFields)
+    {
+        this.groupsFields = ImmutableList.copyOf(groupsFields);
         return this;
     }
 
